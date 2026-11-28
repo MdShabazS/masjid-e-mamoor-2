@@ -94,6 +94,7 @@ Checked on the Pixel 8 emulator against a local database with a fake Treasurer u
 - [x] One phone-first design across every screen: green top bar with Home, proper buttons (main actions solid green, Reject, Cancel and Deactivate marked in red), 16 px fields so iPhones do not zoom, 44 px tap targets, cards and spacing, two-column Home tiles, checkboxes beside their words, compact Activity table. All 20 screens checked at 320 px wide with nothing spilling sideways
 
 - [x] 19 November: Emerald and gold theme chosen by the owner. Home now starts with what needs you (donations to verify, expenses and advances to decide or pay, today's meeting, invitations, tasks, new notifications), a money summary for finance roles, and a clear list of sections instead of tiles. App icon recoloured
+- [x] 28 November: web app rebuilt as a phone app. A bottom tab bar (Home, Money, Work, Me), a title and back arrow in the top bar, new fonts, lists first with forms in slide-up sheets, coloured status labels, filter chips on Advances, and one clear button per card (Decide, Pay now, Verify, Manage, Mark as done). Sign out moved to Me. Checked at phone size as Treasurer, President and Member against the local database, and every screen fits a 320 px phone
 
 ## Pending — before the phone ground test
 

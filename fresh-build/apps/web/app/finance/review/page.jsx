@@ -4,6 +4,15 @@ import { useEffect, useRef, useState } from 'react';
 import { parseINRToPaise } from '../../../../../packages/api-client/index.js';
 import { getBrowserClient } from '../../../lib/supabase.js';
 import { indiaToday } from '../../../lib/management.js';
+import { Badge, CardAction } from '../../../lib/ui.jsx';
+
+const EXPENSE_STATUS = {
+  submitted: 'To approve',
+  approved: 'Approved, to pay',
+  partially_paid: 'Partly paid',
+  paid: 'Paid',
+  rejected: 'Rejected',
+};
 import { userMessage } from '../../../../../packages/api-client/messages.js';
 
 function money(value) {
@@ -165,99 +174,111 @@ export default function FinanceReviewPage() {
         <p>No finance decisions are assigned to your role.</p>
       )}
       {session === 'ready' && role === 'treasurer' && (
-        <section className="panel">
-          <h2>Pending one-time donations</h2>
+        <section>
+          <h2>Donations to verify</h2>
           {donations.length === 0 ? (
-            <p>No pending donations.</p>
+            <p className="all-clear">No donations are waiting.</p>
           ) : (
             donations.map((item) => (
-              <article className="panel" key={item.donation_id}>
-                <h3>{item.donor_name}</h3>
-                <p>
-                  {item.donation_date} · {item.payment_method} · claimed{' '}
-                  {money(item.claimed_amount_paise)}
+              <article className="item-card" key={item.donation_id}>
+                <div className="item-head">
+                  <strong>{item.donor_name}</strong>
+                  <Badge status="waiting">To verify</Badge>
+                </div>
+                <p className="item-meta">
+                  {item.donation_date} · {item.payment_method} · {item.evidence_reference}
                 </p>
-                <p>Evidence: {item.evidence_reference}</p>
-                <label className="field">
-                  Actual received (₹)
-                  <input
-                    inputMode="decimal"
-                    value={actual[item.donation_id] ?? ''}
-                    onChange={(e) => setActual({ ...actual, [item.donation_id]: e.target.value })}
-                  />
-                </label>
-                <label className="field">
-                  Receiving account
-                  <select
-                    value={account[item.donation_id] ?? ''}
-                    onChange={(e) => setAccount({ ...account, [item.donation_id]: e.target.value })}
+                <p className="item-amount">{money(item.claimed_amount_paise)}</p>
+                <CardAction label="Verify or reject">
+                  <label className="field">
+                    Actual received (₹)
+                    <input
+                      inputMode="decimal"
+                      value={actual[item.donation_id] ?? ''}
+                      onChange={(e) => setActual({ ...actual, [item.donation_id]: e.target.value })}
+                    />
+                  </label>
+                  <label className="field">
+                    Receiving account
+                    <select
+                      value={account[item.donation_id] ?? ''}
+                      onChange={(e) =>
+                        setAccount({ ...account, [item.donation_id]: e.target.value })
+                      }
+                    >
+                      <option value="">Choose</option>
+                      {accounts
+                        .filter((a) => a.account_kind === item.payment_method)
+                        .map((a) => (
+                          <option key={a.account_id} value={a.account_id}>
+                            {a.account_name}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                  <button className="primary" disabled={busy} onClick={() => verifyDonation(item)}>
+                    Verify received amount
+                  </button>
+                  <label className="field">
+                    Rejection reason
+                    <input
+                      maxLength={240}
+                      value={reason[item.donation_id] ?? ''}
+                      onChange={(e) => setReason({ ...reason, [item.donation_id]: e.target.value })}
+                    />
+                  </label>
+                  <button
+                    className="danger"
+                    disabled={busy || (reason[item.donation_id] ?? '').trim().length < 3}
+                    onClick={() =>
+                      execute(
+                        'decide_one_time_donation',
+                        {
+                          p_id: item.donation_id,
+                          p_decision: 'reject',
+                          p_actual_paise: null,
+                          p_account_id: null,
+                          p_reason: reason[item.donation_id].trim(),
+                        },
+                        'Donation claim rejected without posting money.',
+                      )
+                    }
                   >
-                    <option value="">Choose</option>
-                    {accounts
-                      .filter((a) => a.account_kind === item.payment_method)
-                      .map((a) => (
-                        <option key={a.account_id} value={a.account_id}>
-                          {a.account_name}
-                        </option>
-                      ))}
-                  </select>
-                </label>
-                <button className="primary" disabled={busy} onClick={() => verifyDonation(item)}>
-                  Verify received amount
-                </button>
-                <label className="field">
-                  Rejection reason
-                  <input
-                    maxLength={240}
-                    value={reason[item.donation_id] ?? ''}
-                    onChange={(e) => setReason({ ...reason, [item.donation_id]: e.target.value })}
-                  />
-                </label>
-                <button
-                  className="danger"
-                  disabled={busy || (reason[item.donation_id] ?? '').trim().length < 3}
-                  onClick={() =>
-                    execute(
-                      'decide_one_time_donation',
-                      {
-                        p_id: item.donation_id,
-                        p_decision: 'reject',
-                        p_actual_paise: null,
-                        p_account_id: null,
-                        p_reason: reason[item.donation_id].trim(),
-                      },
-                      'Donation claim rejected without posting money.',
-                    )
-                  }
-                >
-                  Reject claim
-                </button>
+                    Reject claim
+                  </button>
+                </CardAction>
               </article>
             ))
           )}
         </section>
       )}
       {session === 'ready' && ['president', 'treasurer'].includes(role) && (
-        <section className="panel">
-          <h2>Actionable expenses</h2>
+        <section>
+          <h2>Expenses</h2>
           {expenses.length === 0 ? (
-            <p>No expenses need action.</p>
+            <p className="all-clear">No expenses need action.</p>
           ) : (
             expenses.map((item) => (
-              <article className="panel" key={item.expense_id}>
-                <h3>{item.title}</h3>
-                <p>{item.description}</p>
-                <p>
-                  {item.category} · requested {money(item.requested_amount_paise)} · paid{' '}
-                  {money(item.effective_paid_paise)} · {item.status}
-                </p>
-                <p>
+              <article className="item-card" key={item.expense_id}>
+                <div className="item-head">
+                  <strong>{item.title}</strong>
+                  <Badge status={item.status}>{EXPENSE_STATUS[item.status] ?? item.status}</Badge>
+                </div>
+                <p className="item-meta">
+                  {item.category} ·{' '}
                   {item.bill_reference
-                    ? `Bill: ${item.bill_reference}`
-                    : `Missing bill: ${item.missing_bill_reason}`}
+                    ? `Bill ${item.bill_reference}`
+                    : `No bill: ${item.missing_bill_reason}`}
+                </p>
+                {item.description && <p className="item-meta">{item.description}</p>}
+                <p className="item-amount">
+                  {money(item.requested_amount_paise)}
+                  {item.effective_paid_paise !== '0' && item.effective_paid_paise !== 0 && (
+                    <small> · paid {money(item.effective_paid_paise)}</small>
+                  )}
                 </p>
                 {item.status === 'submitted' && (
-                  <>
+                  <CardAction label="Approve or reject">
                     <button
                       className="primary"
                       disabled={busy}
@@ -302,10 +323,10 @@ export default function FinanceReviewPage() {
                     >
                       Reject
                     </button>
-                  </>
+                  </CardAction>
                 )}
                 {role === 'treasurer' && ['approved', 'partially_paid'].includes(item.status) && (
-                  <>
+                  <CardAction label="Pay now">
                     <label className="field">
                       Pay from account
                       <select
@@ -353,7 +374,7 @@ export default function FinanceReviewPage() {
                     <button className="primary" disabled={busy} onClick={() => postPayment(item)}>
                       Record actual payment
                     </button>
-                  </>
+                  </CardAction>
                 )}
               </article>
             ))

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { formatPaiseINR, parseINRToPaise } from '../../../../packages/api-client/index.js';
 import { userMessage } from '../../../../packages/api-client/messages.js';
 import { Messages, indiaToday, rpc, useCommand, useManagementPage } from '../../lib/management.js';
+import { ActionSheet, Badge, CardAction } from '../../lib/ui.jsx';
 
 const roleLabels = { hafiz: 'Hafiz', muezzin: 'Muezzin', other: 'Other staff' };
 
@@ -82,19 +83,28 @@ export default function SalaryPage() {
             {rows.map((row) => {
               const entry = form(row.staff_id);
               return (
-                <article key={row.staff_id} className="panel">
-                  <h3>
-                    {row.staff_name} · {roleLabels[row.staff_role]}
-                    {row.active ? '' : ' · inactive'}
-                  </h3>
-                  <p className="muted">
-                    Monthly {formatPaiseINR(row.monthly_amount_paise)} ·{' '}
+                <article key={row.staff_id} className="item-card">
+                  <div className="item-head">
+                    <strong>{row.staff_name}</strong>
+                    {!row.active ? (
+                      <Badge status="deactivated">Stopped</Badge>
+                    ) : row.paid_amount_paise ? (
+                      <Badge status="paid">Paid</Badge>
+                    ) : (
+                      <Badge status="waiting">Not paid yet</Badge>
+                    )}
+                  </div>
+                  <p className="item-meta">
+                    {roleLabels[row.staff_role]}
                     {row.paid_amount_paise
-                      ? `Paid ${formatPaiseINR(row.paid_amount_paise)} on ${row.payment_date} by ${row.payment_method}`
-                      : 'Not paid for this month'}
+                      ? ` · paid ${formatPaiseINR(row.paid_amount_paise)} on ${row.payment_date} by ${row.payment_method}`
+                      : ''}
+                  </p>
+                  <p className="item-amount">
+                    {formatPaiseINR(row.monthly_amount_paise)} <small>a month</small>
                   </p>
                   {page.role === 'treasurer' && row.active && !row.paid_amount_paise && (
-                    <>
+                    <CardAction label="Pay this month">
                       <label className="field">
                         Pay from account
                         <select
@@ -172,10 +182,10 @@ export default function SalaryPage() {
                       >
                         Record salary payment
                       </button>
-                    </>
+                    </CardAction>
                   )}
                   {manager && (
-                    <>
+                    <CardAction label="Change or stop">
                       <label className="field">
                         New monthly amount (₹)
                         <input
@@ -232,66 +242,68 @@ export default function SalaryPage() {
                           Stop salary (staff left)
                         </button>
                       )}
-                    </>
+                    </CardAction>
                   )}
                 </article>
               );
             })}
           </section>
           {manager && (
-            <form
-              className="panel"
-              onSubmit={(event) => {
-                event.preventDefault();
-                attempt(() =>
-                  run(
-                    'add_salary_staff',
-                    {
-                      p_name: staff.name.trim(),
-                      p_role: staff.role,
-                      p_monthly_amount_paise: parseINRToPaise(staff.amount.trim()),
-                    },
-                    'Staff member added.',
-                  ).then((saved) => saved && setStaff({ name: '', role: 'hafiz', amount: '' })),
-                );
-              }}
-            >
-              <h2>Add a staff member</h2>
-              <label className="field">
-                Name
-                <input
-                  required
-                  maxLength={120}
-                  value={staff.name}
-                  onChange={(e) => setStaff({ ...staff, name: e.target.value })}
-                />
-              </label>
-              <label className="field">
-                Role
-                <select
-                  value={staff.role}
-                  onChange={(e) => setStaff({ ...staff, role: e.target.value })}
-                >
-                  {Object.entries(roleLabels).map(([id, label]) => (
-                    <option key={id} value={id}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="field">
-                Monthly salary (₹)
-                <input
-                  required
-                  inputMode="decimal"
-                  value={staff.amount}
-                  onChange={(e) => setStaff({ ...staff, amount: e.target.value })}
-                />
-              </label>
-              <button className="primary" disabled={busy}>
-                Add staff member
-              </button>
-            </form>
+            <ActionSheet label="Add staff" title="Add a staff member" floating>
+              <form
+                className="panel"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  attempt(() =>
+                    run(
+                      'add_salary_staff',
+                      {
+                        p_name: staff.name.trim(),
+                        p_role: staff.role,
+                        p_monthly_amount_paise: parseINRToPaise(staff.amount.trim()),
+                      },
+                      'Staff member added.',
+                    ).then((saved) => saved && setStaff({ name: '', role: 'hafiz', amount: '' })),
+                  );
+                }}
+              >
+                <h2>Add a staff member</h2>
+                <label className="field">
+                  Name
+                  <input
+                    required
+                    maxLength={120}
+                    value={staff.name}
+                    onChange={(e) => setStaff({ ...staff, name: e.target.value })}
+                  />
+                </label>
+                <label className="field">
+                  Role
+                  <select
+                    value={staff.role}
+                    onChange={(e) => setStaff({ ...staff, role: e.target.value })}
+                  >
+                    {Object.entries(roleLabels).map(([id, label]) => (
+                      <option key={id} value={id}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="field">
+                  Monthly salary (₹)
+                  <input
+                    required
+                    inputMode="decimal"
+                    value={staff.amount}
+                    onChange={(e) => setStaff({ ...staff, amount: e.target.value })}
+                  />
+                </label>
+                <button className="primary" disabled={busy}>
+                  Add staff member
+                </button>
+              </form>
+            </ActionSheet>
           )}
         </>
       )}

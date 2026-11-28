@@ -1,97 +1,34 @@
 'use client';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { ROLE_LABELS } from '../../../../packages/api-client/identity.js';
 import { formatPaiseINR } from '../../../../packages/api-client/index.js';
-import { userMessage } from '../../../../packages/api-client/messages.js';
-import { getBrowserClient } from '../../lib/supabase.js';
 import { Messages, indiaToday, rpc, useManagementPage } from '../../lib/management.js';
+import { EVERYONE, FINANCE_LEADERS } from '../../lib/sections.js';
+import { Icon } from '../../lib/ui.jsx';
 
-const FINANCE_LEADERS = ['president', 'vice_president', 'secretary', 'treasurer'];
-const EVERYONE = [
-  'system_admin',
-  'president',
-  'vice_president',
-  'secretary',
-  'treasurer',
-  'committee_member',
-  'member',
-  'data_entry',
-];
-
-// Each role sees only the screens it can act on; every page still checks the role itself.
-const SECTIONS = [
+// Quick actions on Home: the most common things each role starts.
+const QUICK = [
   {
-    title: 'Money',
-    items: [
-      { href: '/finance', label: 'Finance', note: 'Donations, expenses, cash', roles: EVERYONE },
-      {
-        href: '/finance/review',
-        label: 'Review',
-        note: 'Verify donations, approve and pay expenses',
-        roles: ['president', 'treasurer'],
-      },
-      {
-        href: '/finance/accounts',
-        label: 'Accounts',
-        note: 'Balances, openings, transfers',
-        roles: ['system_admin', ...FINANCE_LEADERS],
-      },
-      { href: '/advances', label: 'Advances', note: 'Request, approve, settle', roles: EVERYONE },
-      { href: '/salary', label: 'Salaries', note: 'Staff and monthly pay', roles: EVERYONE },
-      {
-        href: '/finance/reports',
-        label: 'Reports',
-        note: 'Monthly and yearly totals',
-        roles: FINANCE_LEADERS,
-      },
-    ],
+    href: '/finance',
+    label: 'Record donation',
+    roles: EVERYONE.filter((r) => r !== 'system_admin'),
   },
   {
-    title: 'Donors',
-    items: [
-      {
-        href: '/contributors',
-        label: 'Monthly contributors',
-        note: 'Enroll and see the roster',
-        roles: EVERYONE,
-      },
-      { href: '/claims', label: 'Payment references', note: 'Monthly payments', roles: EVERYONE },
-    ],
+    href: '/finance',
+    label: 'Expense',
+    roles: EVERYONE.filter((r) => !['system_admin', 'data_entry'].includes(r)),
   },
   {
-    title: 'Work',
-    items: [
-      { href: '/tasks', label: 'Tasks', note: 'Join, complete, review', roles: EVERYONE },
-      { href: '/meetings', label: 'Meetings', note: 'Invitations and check-in', roles: EVERYONE },
-      {
-        href: '/prayers',
-        label: 'Prayer register',
-        note: 'Mark the Hafiz’s prayers',
-        roles: FINANCE_LEADERS,
-      },
-      { href: '/activity', label: 'Activity points', note: 'Your contribution', roles: EVERYONE },
-    ],
+    href: '/advances',
+    label: 'Request advance',
+    roles: EVERYONE.filter((r) => !['system_admin', 'data_entry'].includes(r)),
   },
+  { href: '/accounts', label: 'Add a person', roles: ['system_admin', 'president'] },
   {
-    title: 'Messages and people',
-    items: [
-      { href: '/inbox', label: 'Notifications', note: 'Member announcements', roles: EVERYONE },
-      {
-        href: '/content',
-        label: 'Write announcements',
-        note: 'Public and member posts',
-        roles: ['president', 'vice_president', 'secretary', 'data_entry'],
-      },
-      {
-        href: '/accounts',
-        label: 'People and roles',
-        note: 'Add people, reset passwords',
-        roles: ['system_admin', 'president'],
-      },
-      { href: '/profile', label: 'My profile', note: 'Your account', roles: EVERYONE },
-    ],
+    href: '/meetings',
+    label: 'Schedule meeting',
+    roles: ['president', 'vice_president', 'secretary', 'data_entry'],
   },
 ];
 
@@ -194,22 +131,8 @@ async function loadWaiting(role) {
 }
 
 export default function HomePage() {
-  const router = useRouter();
   const [waiting, setWaiting] = useState(null);
   const page = useManagementPage(async (role) => setWaiting(await loadWaiting(role)));
-  const [busy, setBusy] = useState(false);
-
-  async function signOut() {
-    setBusy(true);
-    try {
-      await getBrowserClient().auth.signOut();
-      router.replace('/login');
-    } catch (cause) {
-      page.setError(userMessage(cause, 'Could not sign out.'));
-      setBusy(false);
-    }
-  }
-
   return (
     <main className="management home">
       <p className="greeting">Assalamu alaikum</p>
@@ -253,35 +176,19 @@ export default function HomePage() {
               </ul>
             )}
           </section>
-          {SECTIONS.map((section) => {
-            const items = section.items.filter((item) => item.roles.includes(page.role));
-            if (!items.length) return null;
-            return (
-              <section key={section.title} className="home-section">
-                <h2>{section.title}</h2>
-                <ul className="nav-list">
-                  {items.map((item) => (
-                    <li key={item.href}>
-                      <Link href={item.href}>
-                        <span>
-                          <strong>{item.label}</strong>
-                          <small>{item.note}</small>
-                        </span>
-                        <span className="chev" aria-hidden="true">
-                          ›
-                        </span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            );
-          })}
-          <p>
-            <button disabled={busy} onClick={signOut}>
-              Sign out
-            </button>
-          </p>
+          {QUICK.some((q) => q.roles.includes(page.role)) && (
+            <section className="home-section" aria-labelledby="start-title">
+              <h2 id="start-title">Start something</h2>
+              <div className="quick-grid">
+                {QUICK.filter((q) => q.roles.includes(page.role)).map((q) => (
+                  <Link key={q.label} className="quick-action" href={q.href}>
+                    <Icon name="plus" size={18} />
+                    {q.label}
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )}
         </>
       )}
     </main>

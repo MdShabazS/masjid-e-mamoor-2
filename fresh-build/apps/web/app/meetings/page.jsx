@@ -6,6 +6,9 @@ import { getBrowserClient } from '../../lib/supabase.js';
 import { MemberSelect } from '../../lib/management.js';
 import { FinalizationFallback, MasjidSiteSetting, MeetingAttendance } from './attendance.jsx';
 import { userMessage } from '../../../../packages/api-client/messages.js';
+import { ActionSheet, Badge, CardAction } from '../../lib/ui.jsx';
+
+const RSVP = { invited: 'Invited', accepted: 'Going', declined: 'Not going' };
 
 const LOCATION_FIELDS = new Set([
   'p_latitude',
@@ -151,80 +154,100 @@ export default function MeetingsPage() {
       {session === 'ready' && (
         <>
           {role === 'system_admin' && (
-            <MasjidSiteSetting
-              busy={busy}
-              run={runAttendance}
-              setError={setError}
-              version={version}
-            />
+            <ActionSheet label="Check-in location" title="Masjid location for check-in">
+              <MasjidSiteSetting
+                busy={busy}
+                run={runAttendance}
+                setError={setError}
+                version={version}
+              />
+            </ActionSheet>
           )}
           {role === 'data_entry' && (
             <FinalizationFallback busy={busy} run={runAttendance} version={version} />
           )}
           {editors.has(role) && (
-            <form className="panel" onSubmit={create}>
-              <h2>Schedule a meeting</h2>
-              <label className="field">
-                Title
-                <input
-                  required
-                  maxLength={160}
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                />
-              </label>
-              <label className="field">
-                Description
-                <textarea
-                  required
-                  maxLength={2000}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                />
-              </label>
-              <label className="field">
-                Date in India
-                <input
-                  type="date"
-                  required
-                  value={date}
-                  onChange={(e) => setDate(e.target.value)}
-                />
-              </label>
-              <label className="field">
-                Start time in India
-                <input
-                  type="time"
-                  required
-                  value={time}
-                  onChange={(e) => setTime(e.target.value)}
-                />
-              </label>
-              <label className="field">
-                Location label
-                <input
-                  maxLength={240}
-                  value={location}
-                  onChange={(e) => setLocation(e.target.value)}
-                />
-              </label>
-              <button className="primary" disabled={busy}>
-                Create meeting
-              </button>
-            </form>
+            <ActionSheet label="Schedule" title="Schedule a meeting" floating>
+              <form className="panel" onSubmit={create}>
+                <h2>Schedule a meeting</h2>
+                <label className="field">
+                  Title
+                  <input
+                    required
+                    maxLength={160}
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                  />
+                </label>
+                <label className="field">
+                  Description
+                  <textarea
+                    required
+                    maxLength={2000}
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                  />
+                </label>
+                <label className="field">
+                  Date in India
+                  <input
+                    type="date"
+                    required
+                    value={date}
+                    onChange={(e) => setDate(e.target.value)}
+                  />
+                </label>
+                <label className="field">
+                  Start time in India
+                  <input
+                    type="time"
+                    required
+                    value={time}
+                    onChange={(e) => setTime(e.target.value)}
+                  />
+                </label>
+                <label className="field">
+                  Location label
+                  <input
+                    maxLength={240}
+                    value={location}
+                    onChange={(e) => setLocation(e.target.value)}
+                  />
+                </label>
+                <button className="primary" disabled={busy}>
+                  Create meeting
+                </button>
+              </form>
+            </ActionSheet>
           )}
-          <section className="panel">
-            <h2>Visible meetings</h2>
+          <section>
+            <h2>Your meetings</h2>
             {meetings.length === 0 ? (
-              <p>No meetings to show.</p>
+              <p className="muted">No meetings to show.</p>
             ) : (
               meetings.map((meeting) => (
-                <article key={meeting.meeting_id} className="panel">
-                  <h3>{meeting.title}</h3>
-                  <p>{meeting.description}</p>
-                  <p className="muted">
-                    {meeting.meeting_date} · {meeting.status}
+                <article key={meeting.meeting_id} className="item-card">
+                  <div className="item-head">
+                    <strong>{meeting.title}</strong>
+                    {meeting.status !== 'active' ? (
+                      <Badge status="cancelled">Cancelled</Badge>
+                    ) : meeting.my_rsvp ? (
+                      <Badge status={meeting.my_rsvp}>
+                        {RSVP[meeting.my_rsvp] ?? meeting.my_rsvp}
+                      </Badge>
+                    ) : (
+                      <Badge status="active">Organizer</Badge>
+                    )}
+                  </div>
+                  <p className="item-meta">
+                    {new Intl.DateTimeFormat('en-IN', {
+                      dateStyle: 'medium',
+                      timeStyle: 'short',
+                      timeZone: 'Asia/Kolkata',
+                    }).format(new Date(meeting.starts_at))}
+                    {meeting.location_label ? ` · ${meeting.location_label}` : ''}
                   </p>
+                  {meeting.description && <p className="item-meta">{meeting.description}</p>}
                   <MeetingAttendance
                     meeting={meeting}
                     mine={attendance[meeting.meeting_id]}
@@ -286,7 +309,7 @@ export default function MeetingsPage() {
                       </>
                     )}
                   {editors.has(role) && meeting.my_rsvp === null && meeting.status === 'active' && (
-                    <>
+                    <CardAction label="Invite or cancel">
                       <MemberSelect
                         label="Member to invite"
                         excludeSelf
@@ -358,7 +381,7 @@ export default function MeetingsPage() {
                       >
                         Cancel meeting
                       </button>
-                    </>
+                    </CardAction>
                   )}
                 </article>
               ))
