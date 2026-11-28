@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createManagementApi } from '../../../../packages/api-client/index.js';
 import { getBrowserClient } from '../../lib/supabase.js';
 import { userMessage } from '../../../../packages/api-client/messages.js';
+import { ActionSheet } from '../../lib/ui.jsx';
 
 const submitRoles = new Set([
   'president',
@@ -232,35 +233,37 @@ export default function ClaimsPage() {
       {state === 'signed-in' && (
         <div className="management-grid">
           {submitRoles.has(role) ? (
-            <form className="panel" onSubmit={submit}>
-              <h2>Submit a reference</h2>
-              <label className="field">
-                Contributor
-                <select name="donor" required defaultValue="">
-                  <option value="" disabled>
-                    Choose contributor
-                  </option>
-                  {donors
-                    .filter((d) => d.active)
-                    .map((d) => (
-                      <option key={d.donor_id} value={d.donor_id}>
-                        {d.donor_name}
-                      </option>
-                    ))}
-                </select>
-              </label>
-              <label className="field">
-                Month (first day)
-                <input name="period" type="date" required />
-              </label>
-              <label className="field">
-                Transaction reference
-                <input name="transaction" required minLength={3} maxLength={200} />
-              </label>
-              <button className="primary" disabled={busy}>
-                Submit for review
-              </button>
-            </form>
+            <ActionSheet label="Add reference" title="Submit a payment reference" floating>
+              <form className="panel" onSubmit={submit}>
+                <h2>Submit a reference</h2>
+                <label className="field">
+                  Contributor
+                  <select name="donor" required defaultValue="">
+                    <option value="" disabled>
+                      Choose contributor
+                    </option>
+                    {donors
+                      .filter((d) => d.active)
+                      .map((d) => (
+                        <option key={d.donor_id} value={d.donor_id}>
+                          {d.donor_name}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+                <label className="field">
+                  Month (first day)
+                  <input name="period" type="date" required />
+                </label>
+                <label className="field">
+                  Transaction reference
+                  <input name="transaction" required minLength={3} maxLength={200} />
+                </label>
+                <button className="primary" disabled={busy}>
+                  Submit for review
+                </button>
+              </form>
+            </ActionSheet>
           ) : (
             <section className="panel">
               <h2>Access</h2>

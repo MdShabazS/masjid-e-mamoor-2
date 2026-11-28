@@ -5,6 +5,7 @@ import { parseINRToPaise } from '../../../../packages/api-client/index.js';
 import { getBrowserClient } from '../../lib/supabase.js';
 import { indiaToday } from '../../lib/management.js';
 import { userMessage } from '../../../../packages/api-client/messages.js';
+import { ActionSheet } from '../../lib/ui.jsx';
 
 const donationActors = new Set([
   'president',
@@ -400,185 +401,227 @@ export default function FinancePage() {
       )}
       {session === 'ready' && (
         <>
-          {financeReaders.has(role) && (
-            <p>
-              <Link href="/finance/accounts">
-                Manage accounts, openings, transfers, corrections and observations →
-              </Link>
-            </p>
-          )}
-          {['president', 'treasurer'].includes(role) && (
-            <p>
-              <Link href="/finance/review">Review donations and expenses →</Link>
-            </p>
-          )}
-          {financeReaders.has(role) && (
-            <>
-              <p>
-                <Link href="/finance/reports">Private finance reports →</Link>
-              </p>
-              <p>
-                <Link href="/salary">Staff salaries →</Link>
-                {' · '}
-                <Link href="/advances">Advances →</Link>
-              </p>
-            </>
-          )}
-          {['treasurer', 'committee_member'].includes(role) && (
-            <p>
-              <Link href="/finance/receipt-handoff">Manual receipt handoff →</Link>
-            </p>
-          )}
+          <div className="actions-row">
+            {donationActors.has(role) && (
+              <ActionSheet label="Record donation" title="Record a one-time donation">
+                <form className="panel" onSubmit={saveDonation}>
+                  <h2>Submit a one-time donation for review</h2>
+                  <label className="field">
+                    Donor name
+                    <input
+                      required
+                      maxLength={200}
+                      value={donor}
+                      onChange={(e) => setDonor(e.target.value)}
+                    />
+                  </label>
+                  <label className="field">
+                    Date in India
+                    <input
+                      type="date"
+                      required
+                      value={donationDate}
+                      onChange={(e) => setDonationDate(e.target.value)}
+                    />
+                  </label>
+                  <label className="field">
+                    Payment method
+                    <select
+                      value={donationMethod}
+                      onChange={(e) => setDonationMethod(e.target.value)}
+                    >
+                      <option value="cash">Cash</option>
+                      <option value="upi">UPI</option>
+                      <option value="bank">Bank</option>
+                    </select>
+                  </label>
+                  <label className="field">
+                    Claimed amount (₹)
+                    <input
+                      inputMode="decimal"
+                      required
+                      value={donationAmount}
+                      onChange={(e) => setDonationAmount(e.target.value)}
+                    />
+                  </label>
+                  <label className="field">
+                    Evidence reference
+                    <input
+                      required
+                      minLength={3}
+                      maxLength={240}
+                      value={donationEvidence}
+                      onChange={(e) => setDonationEvidence(e.target.value)}
+                    />
+                  </label>
+                  <button className="primary" disabled={busy}>
+                    Submit donation
+                  </button>
+                </form>
+              </ActionSheet>
+            )}
+            {expenseActors.has(role) && (
+              <ActionSheet label="Expense" title="Request an expense">
+                <form className="panel" onSubmit={saveExpense}>
+                  <h2>Submit an expense request</h2>
+                  <label className="field">
+                    Title
+                    <input
+                      required
+                      maxLength={160}
+                      value={expenseTitle}
+                      onChange={(e) => setExpenseTitle(e.target.value)}
+                    />
+                  </label>
+                  <label className="field">
+                    Description
+                    <textarea
+                      required
+                      maxLength={2000}
+                      value={expenseDescription}
+                      onChange={(e) => setExpenseDescription(e.target.value)}
+                    />
+                  </label>
+                  <label className="field">
+                    Category
+                    <input
+                      required
+                      maxLength={80}
+                      value={category}
+                      onChange={(e) => setCategory(e.target.value)}
+                    />
+                  </label>
+                  <label className="field">
+                    Requested amount (₹)
+                    <input
+                      inputMode="decimal"
+                      required
+                      value={expenseAmount}
+                      onChange={(e) => setExpenseAmount(e.target.value)}
+                    />
+                  </label>
+                  <label className="field">
+                    Bill reference
+                    <input maxLength={240} value={bill} onChange={(e) => setBill(e.target.value)} />
+                  </label>
+                  <label className="field">
+                    Reason bill is unavailable
+                    <input
+                      maxLength={500}
+                      value={missingReason}
+                      onChange={(e) => setMissingReason(e.target.value)}
+                    />
+                  </label>
+                  <button className="primary" disabled={busy}>
+                    Submit expense
+                  </button>
+                </form>
+              </ActionSheet>
+            )}
+            {role === 'treasurer' && (
+              <ActionSheet label="Post counted cash" title="Post counted cash">
+                <form className="panel" onSubmit={postDirectCash}>
+                  <h2>Post counted cash directly</h2>
+                  <p className="muted">
+                    For a named cash donation already received and counted. This posts income
+                    immediately; use the review form above if the amount still needs checking.
+                  </p>
+                  <label className="field">
+                    Donor name
+                    <input
+                      required
+                      maxLength={200}
+                      value={directDonor}
+                      onChange={(e) => setDirectDonor(e.target.value)}
+                    />
+                  </label>
+                  <label className="field">
+                    Date in India
+                    <input
+                      type="date"
+                      required
+                      value={directDate}
+                      onChange={(e) => setDirectDate(e.target.value)}
+                    />
+                  </label>
+                  <label className="field">
+                    Counted amount (₹)
+                    <input
+                      inputMode="decimal"
+                      required
+                      value={directAmount}
+                      onChange={(e) => setDirectAmount(e.target.value)}
+                    />
+                  </label>
+                  <label className="field">
+                    Numbered cash slip or evidence reference
+                    <input
+                      required
+                      minLength={3}
+                      maxLength={240}
+                      value={directEvidence}
+                      onChange={(e) => setDirectEvidence(e.target.value)}
+                    />
+                  </label>
+                  <label className="field">
+                    Cash account
+                    <select
+                      required
+                      value={directAccount}
+                      onChange={(e) => setDirectAccount(e.target.value)}
+                    >
+                      <option value="">Select an active Cash account</option>
+                      {accounts
+                        .filter((account) => account.active && account.account_kind === 'cash')
+                        .map((account) => (
+                          <option key={account.account_id} value={account.account_id}>
+                            {account.account_name}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                  <label className="field">
+                    <input
+                      type="checkbox"
+                      required
+                      checked={directCounted}
+                      onChange={(e) => setDirectCounted(e.target.checked)}
+                    />
+                    I physically counted this cash and checked the evidence reference.
+                  </label>
+                  <button
+                    className="primary"
+                    disabled={
+                      busy ||
+                      !accounts.some((account) => account.active && account.account_kind === 'cash')
+                    }
+                  >
+                    Post counted cash
+                  </button>
+                </form>
+              </ActionSheet>
+            )}
+          </div>
           {financeReaders.has(role) && (
             <section className="panel">
               <h2>Account balances</h2>
               {accounts.length === 0 ? (
-                <p>No accounts configured.</p>
+                <p className="muted">No accounts yet.</p>
               ) : (
-                <ul>
+                <ul className="roster">
                   {accounts.map((account) => (
                     <li key={account.account_id}>
-                      {account.account_name} ({account.account_kind}) ·{' '}
-                      {formatPaise(account.balance_paise)}
+                      <span>
+                        <strong>{account.account_name}</strong>
+                        <br />
+                        <small>{account.account_kind}</small>
+                      </span>
+                      <strong className="item-amount">{formatPaise(account.balance_paise)}</strong>
                     </li>
                   ))}
                 </ul>
               )}
             </section>
-          )}
-          {donationActors.has(role) && (
-            <form className="panel" onSubmit={saveDonation}>
-              <h2>Submit a one-time donation for review</h2>
-              <label className="field">
-                Donor name
-                <input
-                  required
-                  maxLength={200}
-                  value={donor}
-                  onChange={(e) => setDonor(e.target.value)}
-                />
-              </label>
-              <label className="field">
-                Date in India
-                <input
-                  type="date"
-                  required
-                  value={donationDate}
-                  onChange={(e) => setDonationDate(e.target.value)}
-                />
-              </label>
-              <label className="field">
-                Payment method
-                <select value={donationMethod} onChange={(e) => setDonationMethod(e.target.value)}>
-                  <option value="cash">Cash</option>
-                  <option value="upi">UPI</option>
-                  <option value="bank">Bank</option>
-                </select>
-              </label>
-              <label className="field">
-                Claimed amount (₹)
-                <input
-                  inputMode="decimal"
-                  required
-                  value={donationAmount}
-                  onChange={(e) => setDonationAmount(e.target.value)}
-                />
-              </label>
-              <label className="field">
-                Evidence reference
-                <input
-                  required
-                  minLength={3}
-                  maxLength={240}
-                  value={donationEvidence}
-                  onChange={(e) => setDonationEvidence(e.target.value)}
-                />
-              </label>
-              <button className="primary" disabled={busy}>
-                Submit donation
-              </button>
-            </form>
-          )}
-          {role === 'treasurer' && (
-            <form className="panel" onSubmit={postDirectCash}>
-              <h2>Post counted cash directly</h2>
-              <p className="muted">
-                For a named cash donation already received and counted. This posts income
-                immediately; use the review form above if the amount still needs checking.
-              </p>
-              <label className="field">
-                Donor name
-                <input
-                  required
-                  maxLength={200}
-                  value={directDonor}
-                  onChange={(e) => setDirectDonor(e.target.value)}
-                />
-              </label>
-              <label className="field">
-                Date in India
-                <input
-                  type="date"
-                  required
-                  value={directDate}
-                  onChange={(e) => setDirectDate(e.target.value)}
-                />
-              </label>
-              <label className="field">
-                Counted amount (₹)
-                <input
-                  inputMode="decimal"
-                  required
-                  value={directAmount}
-                  onChange={(e) => setDirectAmount(e.target.value)}
-                />
-              </label>
-              <label className="field">
-                Numbered cash slip or evidence reference
-                <input
-                  required
-                  minLength={3}
-                  maxLength={240}
-                  value={directEvidence}
-                  onChange={(e) => setDirectEvidence(e.target.value)}
-                />
-              </label>
-              <label className="field">
-                Cash account
-                <select
-                  required
-                  value={directAccount}
-                  onChange={(e) => setDirectAccount(e.target.value)}
-                >
-                  <option value="">Select an active Cash account</option>
-                  {accounts
-                    .filter((account) => account.active && account.account_kind === 'cash')
-                    .map((account) => (
-                      <option key={account.account_id} value={account.account_id}>
-                        {account.account_name}
-                      </option>
-                    ))}
-                </select>
-              </label>
-              <label className="field">
-                <input
-                  type="checkbox"
-                  required
-                  checked={directCounted}
-                  onChange={(e) => setDirectCounted(e.target.checked)}
-                />
-                I physically counted this cash and checked the evidence reference.
-              </label>
-              <button
-                className="primary"
-                disabled={
-                  busy ||
-                  !accounts.some((account) => account.active && account.account_kind === 'cash')
-                }
-              >
-                Post counted cash
-              </button>
-            </form>
           )}
           {role === 'treasurer' && (
             <section className="panel">
@@ -609,61 +652,10 @@ export default function FinancePage() {
                 ))}
             </section>
           )}
-          {expenseActors.has(role) && (
-            <form className="panel" onSubmit={saveExpense}>
-              <h2>Submit an expense request</h2>
-              <label className="field">
-                Title
-                <input
-                  required
-                  maxLength={160}
-                  value={expenseTitle}
-                  onChange={(e) => setExpenseTitle(e.target.value)}
-                />
-              </label>
-              <label className="field">
-                Description
-                <textarea
-                  required
-                  maxLength={2000}
-                  value={expenseDescription}
-                  onChange={(e) => setExpenseDescription(e.target.value)}
-                />
-              </label>
-              <label className="field">
-                Category
-                <input
-                  required
-                  maxLength={80}
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                />
-              </label>
-              <label className="field">
-                Requested amount (₹)
-                <input
-                  inputMode="decimal"
-                  required
-                  value={expenseAmount}
-                  onChange={(e) => setExpenseAmount(e.target.value)}
-                />
-              </label>
-              <label className="field">
-                Bill reference
-                <input maxLength={240} value={bill} onChange={(e) => setBill(e.target.value)} />
-              </label>
-              <label className="field">
-                Reason bill is unavailable
-                <input
-                  maxLength={500}
-                  value={missingReason}
-                  onChange={(e) => setMissingReason(e.target.value)}
-                />
-              </label>
-              <button className="primary" disabled={busy}>
-                Submit expense
-              </button>
-            </form>
+          {['treasurer', 'committee_member'].includes(role) && (
+            <p>
+              <Link href="/finance/receipt-handoff">Manual receipt handoff →</Link>
+            </p>
           )}
         </>
       )}

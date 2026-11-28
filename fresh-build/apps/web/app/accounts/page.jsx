@@ -11,6 +11,7 @@ import {
 import { userMessage } from '../../../../packages/api-client/messages.js';
 import { getBrowserClient } from '../../lib/supabase.js';
 import { rpc, useManagementPage } from '../../lib/management.js';
+import { ActionSheet, Badge, CardAction } from '../../lib/ui.jsx';
 
 const MANAGERS = new Set(['system_admin', 'president']);
 
@@ -105,51 +106,53 @@ export default function AccountsPage() {
       {issued && <TemporaryPassword issued={issued} onDone={() => setIssued(null)} />}
       {page.session === 'ready' && MANAGERS.has(page.role) && (
         <>
-          <form
-            className="panel"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const name = username.trim().toLowerCase();
-              act(async () => {
-                const result = await createAccount({
-                  client: getBrowserClient(),
-                  username: name,
-                  role: newRole,
-                });
-                setIssued({ username: result.username, password: result.temporaryPassword });
-                setUsername('');
-              }, 'Account created.');
-            }}
-          >
-            <h2>Add a person</h2>
-            <p className="muted">
-              {page.role === 'president'
-                ? 'You can add every role except President and System Admin.'
-                : 'As System Admin you can add any role, including the President.'}
-            </p>
-            <label className="field">
-              Username (3–32 letters, numbers, dot, dash or underscore; starts with a letter)
-              <input
-                required
-                pattern="[a-zA-Z][a-zA-Z0-9._\-]{2,31}"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-              />
-            </label>
-            <label className="field">
-              Role
-              <select value={newRole} onChange={(e) => setNewRole(e.target.value)}>
-                {roles.map((role) => (
-                  <option key={role} value={role}>
-                    {ROLE_LABELS[role]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button className="primary" disabled={busy}>
-              Add person
-            </button>
-          </form>
+          <ActionSheet label="Add person" title="Add a person" floating>
+            <form
+              className="panel"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const name = username.trim().toLowerCase();
+                act(async () => {
+                  const result = await createAccount({
+                    client: getBrowserClient(),
+                    username: name,
+                    role: newRole,
+                  });
+                  setIssued({ username: result.username, password: result.temporaryPassword });
+                  setUsername('');
+                }, 'Account created.');
+              }}
+            >
+              <h2>Add a person</h2>
+              <p className="muted">
+                {page.role === 'president'
+                  ? 'You can add every role except President and System Admin.'
+                  : 'As System Admin you can add any role, including the President.'}
+              </p>
+              <label className="field">
+                Username (3–32 letters, numbers, dot, dash or underscore; starts with a letter)
+                <input
+                  required
+                  pattern="[a-zA-Z][a-zA-Z0-9._\-]{2,31}"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                />
+              </label>
+              <label className="field">
+                Role
+                <select value={newRole} onChange={(e) => setNewRole(e.target.value)}>
+                  {roles.map((role) => (
+                    <option key={role} value={role}>
+                      {ROLE_LABELS[role]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button className="primary" disabled={busy}>
+                Add person
+              </button>
+            </form>
+          </ActionSheet>
           <section className="panel">
             <h2>Everyone with an account</h2>
             <ul className="roster">
@@ -158,88 +161,94 @@ export default function AccountsPage() {
                 return (
                   <li key={account.user_id}>
                     <span>
-                      <strong>{account.username}</strong> · {ROLE_LABELS[account.role]}
+                      <strong>{account.username}</strong>
                       <br />
-                      <small>
+                      <small>{ROLE_LABELS[account.role]}</small>
+                      <br />
+                      <Badge status={account.active ? 'active' : 'deactivated'}>
                         {account.active ? 'Active' : 'Deactivated'}
-                        {account.must_change_password ? ' · must set a new password' : ''}
-                      </small>
+                      </Badge>{' '}
+                      {account.must_change_password && (
+                        <Badge status="waiting">New password needed</Badge>
+                      )}
                     </span>
                     {account.manageable ? (
-                      <span className="button-row">
-                        <select
-                          aria-label={`Role for ${account.username}`}
-                          value={edit}
-                          onChange={(e) =>
-                            setRoleEdits({ ...roleEdits, [account.user_id]: e.target.value })
-                          }
-                        >
-                          {roles.map((role) => (
-                            <option key={role} value={role}>
-                              {ROLE_LABELS[role]}
-                            </option>
-                          ))}
-                        </select>
-                        <button
-                          disabled={busy || edit === account.role}
-                          onClick={() =>
-                            act(
-                              () =>
-                                setAccountStatus({
+                      <CardAction label="Manage">
+                        <span className="button-row">
+                          <select
+                            aria-label={`Role for ${account.username}`}
+                            value={edit}
+                            onChange={(e) =>
+                              setRoleEdits({ ...roleEdits, [account.user_id]: e.target.value })
+                            }
+                          >
+                            {roles.map((role) => (
+                              <option key={role} value={role}>
+                                {ROLE_LABELS[role]}
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            disabled={busy || edit === account.role}
+                            onClick={() =>
+                              act(
+                                () =>
+                                  setAccountStatus({
+                                    client: getBrowserClient(),
+                                    targetId: account.user_id,
+                                    role: edit,
+                                    active: account.active,
+                                  }),
+                                `${account.username} is now ${ROLE_LABELS[edit]}.`,
+                              )
+                            }
+                          >
+                            Save role
+                          </button>
+                          <button
+                            disabled={busy || !account.active}
+                            onClick={() =>
+                              act(async () => {
+                                const result = await resetAccountPassword({
                                   client: getBrowserClient(),
                                   targetId: account.user_id,
-                                  role: edit,
-                                  active: account.active,
-                                }),
-                              `${account.username} is now ${ROLE_LABELS[edit]}.`,
-                            )
-                          }
-                        >
-                          Save role
-                        </button>
-                        <button
-                          disabled={busy || !account.active}
-                          onClick={() =>
-                            act(async () => {
-                              const result = await resetAccountPassword({
-                                client: getBrowserClient(),
-                                targetId: account.user_id,
-                              });
-                              setIssued({
-                                username: account.username,
-                                password: result.temporaryPassword,
-                              });
-                            }, 'Password reset. Their current sign-in stops working until they set a new password.')
-                          }
-                        >
-                          Reset password
-                        </button>
-                        <button
-                          className={account.active ? 'danger' : undefined}
-                          disabled={busy}
-                          onClick={() =>
-                            (account.active
-                              ? window.confirm(
-                                  `Deactivate ${account.username}? They can no longer sign in. Their history is kept.`,
-                                )
-                              : true) &&
-                            act(
-                              () =>
-                                setAccountStatus({
-                                  client: getBrowserClient(),
-                                  targetId: account.user_id,
-                                  role: account.role,
-                                  active: !account.active,
-                                }),
-                              account.active
-                                ? `${account.username} is deactivated. Their history is kept.`
-                                : `${account.username} is active again.`,
-                            )
-                          }
-                        >
-                          {account.active ? 'Deactivate' : 'Reactivate'}
-                        </button>
-                      </span>
+                                });
+                                setIssued({
+                                  username: account.username,
+                                  password: result.temporaryPassword,
+                                });
+                              }, 'Password reset. Their current sign-in stops working until they set a new password.')
+                            }
+                          >
+                            Reset password
+                          </button>
+                          <button
+                            className={account.active ? 'danger' : undefined}
+                            disabled={busy}
+                            onClick={() =>
+                              (account.active
+                                ? window.confirm(
+                                    `Deactivate ${account.username}? They can no longer sign in. Their history is kept.`,
+                                  )
+                                : true) &&
+                              act(
+                                () =>
+                                  setAccountStatus({
+                                    client: getBrowserClient(),
+                                    targetId: account.user_id,
+                                    role: account.role,
+                                    active: !account.active,
+                                  }),
+                                account.active
+                                  ? `${account.username} is deactivated. Their history is kept.`
+                                  : `${account.username} is active again.`,
+                              )
+                            }
+                          >
+                            {account.active ? 'Deactivate' : 'Reactivate'}
+                          </button>
+                        </span>
+                      </CardAction>
                     ) : (
                       <small>
                         {account.user_id === page.userId

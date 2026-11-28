@@ -8,6 +8,7 @@ import {
 } from '../../../../../packages/api-client/finance-pagination.js';
 import { getBrowserClient } from '../../../lib/supabase.js';
 import { userMessage } from '../../../../../packages/api-client/messages.js';
+import { ActionSheet } from '../../../lib/ui.jsx';
 
 const readers = new Set(['system_admin', 'president', 'vice_president', 'secretary', 'treasurer']);
 const HISTORY_LIMIT = 50;
@@ -476,15 +477,22 @@ export default function FinanceAccountsPage() {
       {session === 'ready' && readers.has(role) && (
         <>
           <section className="panel">
-            <h2>Accounts</h2>
+            <h2>Balances</h2>
             {accounts.length === 0 ? (
               <p>No accounts configured.</p>
             ) : (
-              <ul>
+              <ul className="roster">
                 {accounts.map((account) => (
                   <li key={account.account_id}>
-                    {account.account_name} · {account.account_kind} · {money(account.balance_paise)}
-                    {!account.active ? ' · inactive' : ''}
+                    <span>
+                      <strong>{account.account_name}</strong>
+                      <br />
+                      <small>
+                        {account.account_kind}
+                        {!account.active ? ' · inactive' : ''}
+                      </small>
+                    </span>
+                    <strong className="item-amount">{money(account.balance_paise)}</strong>
                   </li>
                 ))}
               </ul>
@@ -667,47 +675,49 @@ export default function FinanceAccountsPage() {
               </form>
             )}
           {role === 'president' && (
-            <form className="panel" onSubmit={createAccount}>
-              <h2>Create account</h2>
-              <label className="field">
-                Name
-                <input
-                  required
-                  maxLength={120}
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                />
-              </label>
-              <label className="field">
-                Kind
-                <select value={kind} onChange={(e) => setKind(e.target.value)}>
-                  <option value="cash">Cash</option>
-                  <option value="upi">UPI</option>
-                  <option value="bank">Bank</option>
-                </select>
-              </label>
-              {kind === 'upi' && (
+            <ActionSheet label="New account" title="Create an account">
+              <form className="panel" onSubmit={createAccount}>
+                <h2>Create account</h2>
                 <label className="field">
-                  UPI ID
-                  <input required value={upi} onChange={(e) => setUpi(e.target.value)} />
+                  Name
+                  <input
+                    required
+                    maxLength={120}
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                  />
                 </label>
-              )}
-              {kind === 'bank' && (
-                <>
+                <label className="field">
+                  Kind
+                  <select value={kind} onChange={(e) => setKind(e.target.value)}>
+                    <option value="cash">Cash</option>
+                    <option value="upi">UPI</option>
+                    <option value="bank">Bank</option>
+                  </select>
+                </label>
+                {kind === 'upi' && (
                   <label className="field">
-                    Account number
-                    <input required value={bank} onChange={(e) => setBank(e.target.value)} />
+                    UPI ID
+                    <input required value={upi} onChange={(e) => setUpi(e.target.value)} />
                   </label>
-                  <label className="field">
-                    IFSC
-                    <input required value={ifsc} onChange={(e) => setIfsc(e.target.value)} />
-                  </label>
-                </>
-              )}
-              <button className="primary" disabled={busy}>
-                Create account
-              </button>
-            </form>
+                )}
+                {kind === 'bank' && (
+                  <>
+                    <label className="field">
+                      Account number
+                      <input required value={bank} onChange={(e) => setBank(e.target.value)} />
+                    </label>
+                    <label className="field">
+                      IFSC
+                      <input required value={ifsc} onChange={(e) => setIfsc(e.target.value)} />
+                    </label>
+                  </>
+                )}
+                <button className="primary" disabled={busy}>
+                  Create account
+                </button>
+              </form>
+            </ActionSheet>
           )}
           {role === 'president' && (
             <section className="panel">
@@ -768,55 +778,57 @@ export default function FinanceAccountsPage() {
             </form>
           )}
           {role === 'treasurer' && (
-            <form className="panel" onSubmit={transfer}>
-              <h2>Transfer between accounts</h2>
-              <label className="field">
-                From
-                <select required value={from} onChange={(e) => setFrom(e.target.value)}>
-                  <option value="">Choose source</option>
-                  {active.map((a) => (
-                    <option key={a.account_id} value={a.account_id}>
-                      {a.account_name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="field">
-                To
-                <select required value={to} onChange={(e) => setTo(e.target.value)}>
-                  <option value="">Choose destination</option>
-                  {active
-                    .filter((a) => a.account_id !== from)
-                    .map((a) => (
+            <ActionSheet label="Transfer" title="Transfer between accounts">
+              <form className="panel" onSubmit={transfer}>
+                <h2>Transfer between accounts</h2>
+                <label className="field">
+                  From
+                  <select required value={from} onChange={(e) => setFrom(e.target.value)}>
+                    <option value="">Choose source</option>
+                    {active.map((a) => (
                       <option key={a.account_id} value={a.account_id}>
                         {a.account_name}
                       </option>
                     ))}
-                </select>
-              </label>
-              <label className="field">
-                Amount (₹)
-                <input
-                  required
-                  inputMode="decimal"
-                  value={transferAmount}
-                  onChange={(e) => setTransferAmount(e.target.value)}
-                />
-              </label>
-              <label className="field">
-                Evidence reference
-                <input
-                  required
-                  minLength={3}
-                  maxLength={240}
-                  value={transferProof}
-                  onChange={(e) => setTransferProof(e.target.value)}
-                />
-              </label>
-              <button className="primary" disabled={busy || !from || !to || from === to}>
-                Post transfer
-              </button>
-            </form>
+                  </select>
+                </label>
+                <label className="field">
+                  To
+                  <select required value={to} onChange={(e) => setTo(e.target.value)}>
+                    <option value="">Choose destination</option>
+                    {active
+                      .filter((a) => a.account_id !== from)
+                      .map((a) => (
+                        <option key={a.account_id} value={a.account_id}>
+                          {a.account_name}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+                <label className="field">
+                  Amount (₹)
+                  <input
+                    required
+                    inputMode="decimal"
+                    value={transferAmount}
+                    onChange={(e) => setTransferAmount(e.target.value)}
+                  />
+                </label>
+                <label className="field">
+                  Evidence reference
+                  <input
+                    required
+                    minLength={3}
+                    maxLength={240}
+                    value={transferProof}
+                    onChange={(e) => setTransferProof(e.target.value)}
+                  />
+                </label>
+                <button className="primary" disabled={busy || !from || !to || from === to}>
+                  Post transfer
+                </button>
+              </form>
+            </ActionSheet>
           )}
           {selected && (
             <section className="panel">

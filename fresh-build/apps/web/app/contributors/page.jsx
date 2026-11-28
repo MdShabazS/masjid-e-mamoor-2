@@ -8,6 +8,7 @@ import { MemberSelect, indiaToday } from '../../lib/management.js';
 import { donorMessage, whatsappLink } from '../../../../packages/api-client/whatsapp-share.js';
 import { enrollConsentedDonor } from '../../../../packages/api-client/donor-enrollment.js';
 import { userMessage } from '../../../../packages/api-client/messages.js';
+import { ActionSheet } from '../../lib/ui.jsx';
 
 const allowedToEnroll = new Set([
   'president',
@@ -262,41 +263,10 @@ export default function ContributorsPage() {
     );
   }
 
-  async function signOut() {
-    setBusy(true);
-    setNotice('');
-    try {
-      const { error } = await getBrowserClient().auth.signOut();
-      if (error) throw error;
-      setDonors([]);
-      setRole(null);
-      setSession('signed-out');
-    } catch (cause) {
-      setNotice(userMessage(cause, 'Could not sign out.'));
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
     <main className="management">
       <Link href="/home">← Home</Link>
       <h1>Monthly contributors</h1>
-      <p>
-        <Link href="/claims">Open payment claims →</Link> · <Link href="/finance">Finance</Link>
-        {' · '}
-        <Link href="/tasks">Tasks</Link>
-        {' · '}
-        <Link href="/meetings">Meetings</Link> · <Link href="/inbox">Notifications</Link>
-        {' · '}
-        <Link href="/profile">My profile</Link>
-        {' · '}
-        <Link href="/activity">Activity points</Link> · <Link href="/salary">Salaries</Link>
-        {' · '}
-        <Link href="/advances">Advances</Link> · <Link href="/prayers">Prayer register</Link>
-        {' · '}
-        <Link href="/accounts">People and roles</Link>
-      </p>
       <p className="muted">
         Suggested amounts are voluntary. A verified contribution records the amount received; no
         remaining balance is requested.
@@ -325,9 +295,6 @@ export default function ContributorsPage() {
       )}
       {session === 'signed-in' && (
         <>
-          <button type="button" disabled={busy} onClick={signOut}>
-            Sign out
-          </button>
           {notice && (
             <p className="notice" role="status">
               {notice}
@@ -335,64 +302,66 @@ export default function ContributorsPage() {
           )}
           <div className="management-grid">
             {allowedToEnroll.has(role) ? (
-              <form className="panel" onSubmit={enroll}>
-                <h2>Enroll a contributor</h2>
-                <label className="field">
-                  Name
-                  <input name="name" required maxLength={200} />
-                </label>
-                <label className="field">
-                  WhatsApp number (10-digit Indian mobile, or with country code)
-                  <input
-                    name="whatsapp"
-                    type="tel"
-                    inputMode="tel"
-                    placeholder="98765 43210"
-                    pattern="[+0-9 \-]{10,18}"
-                    title="A 10-digit mobile number, or a number starting with + and the country code"
-                    required
+              <ActionSheet label="Enroll" title="Enroll a contributor" floating>
+                <form className="panel" onSubmit={enroll}>
+                  <h2>Enroll a contributor</h2>
+                  <label className="field">
+                    Name
+                    <input name="name" required maxLength={200} />
+                  </label>
+                  <label className="field">
+                    WhatsApp number (10-digit Indian mobile, or with country code)
+                    <input
+                      name="whatsapp"
+                      type="tel"
+                      inputMode="tel"
+                      placeholder="98765 43210"
+                      pattern="[+0-9 \-]{10,18}"
+                      title="A 10-digit mobile number, or a number starting with + and the country code"
+                      required
+                    />
+                  </label>
+                  <label className="field">
+                    Suggested monthly amount (₹)
+                    <input
+                      name="amount"
+                      inputMode="decimal"
+                      pattern="(0|[1-9][0-9]*)(\.[0-9]{1,2})?"
+                      required
+                    />
+                  </label>
+                  <MemberSelect
+                    label="Referrer (if referred)"
+                    name="referrer"
+                    emptyLabel="No referrer"
                   />
-                </label>
-                <label className="field">
-                  Suggested monthly amount (₹)
-                  <input
-                    name="amount"
-                    inputMode="decimal"
-                    pattern="(0|[1-9][0-9]*)(\.[0-9]{1,2})?"
-                    required
-                  />
-                </label>
-                <MemberSelect
-                  label="Referrer (if referred)"
-                  name="referrer"
-                  emptyLabel="No referrer"
-                />
-                <label className="field">
-                  How the contributor agreed
-                  <select name="consentMethod" required defaultValue="">
-                    <option value="" disabled>
-                      Select method
-                    </option>
-                    <option value="in-person">In person</option>
-                    <option value="phone-call">Phone call</option>
-                    <option value="message">Their message</option>
-                  </select>
-                </label>
-                <label className="field">
-                  Consent evidence reference
-                  <input name="evidence" required minLength={3} maxLength={240} />
-                </label>
-                <label className="checkbox">
-                  <input type="checkbox" name="consent" value="yes" required />
-                  <span>
-                    I recorded the contributor’s agreement and evidence. WhatsApp messages require
-                    separate opt-in from the recipient.
-                  </span>
-                </label>
-                <button className="primary" disabled={busy}>
-                  {busy ? 'Saving…' : 'Save contributor'}
-                </button>
-              </form>
+                  <label className="field">
+                    How the contributor agreed
+                    <select name="consentMethod" required defaultValue="">
+                      <option value="" disabled>
+                        Select method
+                      </option>
+                      <option value="in-person">In person</option>
+                      <option value="phone-call">Phone call</option>
+                      <option value="message">Their message</option>
+                    </select>
+                  </label>
+                  <label className="field">
+                    Consent evidence reference
+                    <input name="evidence" required minLength={3} maxLength={240} />
+                  </label>
+                  <label className="checkbox">
+                    <input type="checkbox" name="consent" value="yes" required />
+                    <span>
+                      I recorded the contributor’s agreement and evidence. WhatsApp messages require
+                      separate opt-in from the recipient.
+                    </span>
+                  </label>
+                  <button className="primary" disabled={busy}>
+                    {busy ? 'Saving…' : 'Save contributor'}
+                  </button>
+                </form>
+              </ActionSheet>
             ) : (
               <div className="panel">
                 <h2>Read-only access</h2>

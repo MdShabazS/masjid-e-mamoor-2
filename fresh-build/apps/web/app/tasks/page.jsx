@@ -6,6 +6,10 @@ import { runTaskCommand } from '../../../../packages/api-client/task-command.js'
 import { getBrowserClient } from '../../lib/supabase.js';
 import { MemberSelect } from '../../lib/management.js';
 import { userMessage } from '../../../../packages/api-client/messages.js';
+import { ActionSheet, Badge, CardAction } from '../../lib/ui.jsx';
+
+const rupees = (paise) =>
+  `₹${(Number(paise) / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 const creators = new Set(['president', 'vice_president', 'secretary']);
 const taskReaders = new Set([
@@ -295,129 +299,138 @@ export default function TasksPage() {
       {session === 'ready' && taskReaders.has(role) && (
         <>
           {creators.has(role) && (
-            <form className="panel" onSubmit={create}>
-              <h2>Create an open task</h2>
-              <label className="field">
-                <input
-                  type="checkbox"
-                  checked={cashCollection}
-                  onChange={(event) => setCashCollection(event.target.checked)}
-                />
-                Cash collection task (requires a pending count and Treasurer verification)
-              </label>
-              <label className="field">
-                Title
-                <input
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  required
-                  maxLength={160}
-                />
-              </label>
-              <label className="field">
-                Description
-                <textarea
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  required
-                  maxLength={2000}
-                />
-              </label>
-              <label className="field">
-                Date (optional)
-                <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-              </label>
-              <label className="field">
-                Location (optional)
-                <input
-                  value={location}
-                  onChange={(e) => setLocation(e.target.value)}
-                  maxLength={240}
-                />
-              </label>
-              <label className="field">
-                Participation
-                <select
-                  value={mode}
-                  onChange={(e) => {
-                    const next = e.target.value;
-                    setMode(next);
-                    if (next === 'direct') {
-                      setInvitedCap(10);
-                      setVolunteerCap(0);
-                    }
-                    if (next === 'open') {
-                      setInvitedCap(0);
-                      setVolunteerCap(10);
-                    }
-                    if (next === 'mixed') {
-                      setInvitedCap(5);
-                      setVolunteerCap(5);
-                    }
-                  }}
-                >
-                  <option value="open">Open</option>
-                  <option value="direct">By invitation</option>
-                  <option value="mixed">Invited and open</option>
-                </select>
-              </label>
-              <label className="field">
-                Total places
-                <input
-                  type="number"
-                  min="1"
-                  max="10000"
-                  required
-                  value={total}
-                  onChange={(e) => setTotal(Number(e.target.value))}
-                />
-              </label>
-              {mode !== 'open' && (
+            <ActionSheet label="New task" title="Create a task" floating>
+              <form className="panel" onSubmit={create}>
+                <h2>Create an open task</h2>
                 <label className="field">
-                  Invited places
+                  <input
+                    type="checkbox"
+                    checked={cashCollection}
+                    onChange={(event) => setCashCollection(event.target.checked)}
+                  />
+                  Cash collection task (requires a pending count and Treasurer verification)
+                </label>
+                <label className="field">
+                  Title
+                  <input
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    required
+                    maxLength={160}
+                  />
+                </label>
+                <label className="field">
+                  Description
+                  <textarea
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    required
+                    maxLength={2000}
+                  />
+                </label>
+                <label className="field">
+                  Date (optional)
+                  <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+                </label>
+                <label className="field">
+                  Location (optional)
+                  <input
+                    value={location}
+                    onChange={(e) => setLocation(e.target.value)}
+                    maxLength={240}
+                  />
+                </label>
+                <label className="field">
+                  Participation
+                  <select
+                    value={mode}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setMode(next);
+                      if (next === 'direct') {
+                        setInvitedCap(10);
+                        setVolunteerCap(0);
+                      }
+                      if (next === 'open') {
+                        setInvitedCap(0);
+                        setVolunteerCap(10);
+                      }
+                      if (next === 'mixed') {
+                        setInvitedCap(5);
+                        setVolunteerCap(5);
+                      }
+                    }}
+                  >
+                    <option value="open">Open</option>
+                    <option value="direct">By invitation</option>
+                    <option value="mixed">Invited and open</option>
+                  </select>
+                </label>
+                <label className="field">
+                  Total places
                   <input
                     type="number"
                     min="1"
                     max="10000"
                     required
-                    value={invitedCap}
-                    onChange={(e) => setInvitedCap(Number(e.target.value))}
+                    value={total}
+                    onChange={(e) => setTotal(Number(e.target.value))}
                   />
                 </label>
-              )}
-              {mode !== 'direct' && (
-                <label className="field">
-                  Volunteer places
-                  <input
-                    type="number"
-                    min="1"
-                    max="10000"
-                    required
-                    value={volunteerCap}
-                    onChange={(e) => setVolunteerCap(Number(e.target.value))}
-                  />
-                </label>
-              )}
-              <button className="primary" disabled={busy || stale}>
-                Create task
-              </button>
-            </form>
+                {mode !== 'open' && (
+                  <label className="field">
+                    Invited places
+                    <input
+                      type="number"
+                      min="1"
+                      max="10000"
+                      required
+                      value={invitedCap}
+                      onChange={(e) => setInvitedCap(Number(e.target.value))}
+                    />
+                  </label>
+                )}
+                {mode !== 'direct' && (
+                  <label className="field">
+                    Volunteer places
+                    <input
+                      type="number"
+                      min="1"
+                      max="10000"
+                      required
+                      value={volunteerCap}
+                      onChange={(e) => setVolunteerCap(Number(e.target.value))}
+                    />
+                  </label>
+                )}
+                <button className="primary" disabled={busy || stale}>
+                  Create task
+                </button>
+              </form>
+            </ActionSheet>
           )}
-          <section className="panel">
-            <h2>Visible tasks</h2>
+          <section>
+            <h2>Open tasks</h2>
             {tasks.length === 0 ? (
-              <p>No tasks yet.</p>
+              <p className="muted">No tasks yet.</p>
             ) : (
               tasks.map((task) => (
-                <article key={task.task_id} className="panel">
-                  <h3>{task.title}</h3>
-                  <p>{task.description}</p>
-                  <p className="muted">
-                    {TASK_STATUS[task.status] ?? task.status} · {task.confirmed_count}/
-                    {task.total_cap} places
+                <article key={task.task_id} className="item-card">
+                  <div className="item-head">
+                    <strong>{task.title}</strong>
+                    {task.status === 'active' ? (
+                      <Badge status={task.my_status ?? 'none'}>
+                        {PARTICIPANT_STATUS[task.my_status] ?? 'Not joined'}
+                      </Badge>
+                    ) : (
+                      <Badge status="cancelled">{TASK_STATUS[task.status] ?? task.status}</Badge>
+                    )}
+                  </div>
+                  {task.description && <p className="item-meta">{task.description}</p>}
+                  <p className="item-meta">
+                    {task.confirmed_count} of {task.total_cap} places taken
                     {task.scheduled_date ? ` · ${task.scheduled_date}` : ''}
                   </p>
-                  <p>My status: {PARTICIPANT_STATUS[task.my_status] ?? 'Not joined'}</p>
                   {cashByTask.has(task.task_id) && (
                     <>
                       <p>
@@ -427,9 +440,10 @@ export default function TasksPage() {
                       {cashByTask.get(task.task_id).count_id && (
                         <p className="muted">
                           Slip: {cashByTask.get(task.task_id).evidence_reference}
-                          {' · '}Claimed: {cashByTask.get(task.task_id).claimed_amount_paise} paise
+                          {' · '}Claimed:{' '}
+                          {rupees(cashByTask.get(task.task_id).claimed_amount_paise)}
                           {cashByTask.get(task.task_id).actual_amount_paise &&
-                            ` · Verified: ${cashByTask.get(task.task_id).actual_amount_paise} paise`}
+                            ` · Verified: ${rupees(cashByTask.get(task.task_id).actual_amount_paise)}`}
                         </p>
                       )}
                       {cashByTask.get(task.task_id).count_status === 'rejected' &&
@@ -477,12 +491,13 @@ export default function TasksPage() {
                     )}
                   {task.status === 'active' &&
                     ['confirmed', 'returned'].includes(task.my_status) && (
-                      <>
+                      <CardAction label="Mark as done">
                         <label className="field">
                           Completion note
                           <input value={note} onChange={(e) => setNote(e.target.value)} />
                         </label>
                         <button
+                          className="primary"
                           disabled={busy || stale}
                           onClick={() =>
                             command(
@@ -497,7 +512,7 @@ export default function TasksPage() {
                         >
                           Submit completion
                         </button>
-                      </>
+                      </CardAction>
                     )}
                   {task.status === 'active' &&
                     ['confirmed', 'waitlisted', 'invited'].includes(task.my_status) && (
@@ -517,7 +532,7 @@ export default function TasksPage() {
                       </button>
                     )}
                   {task.is_creator && (
-                    <>
+                    <CardAction label="Manage task">
                       <button disabled={busy} onClick={() => showParticipants(task.task_id)}>
                         Review participants
                       </button>
@@ -635,7 +650,7 @@ export default function TasksPage() {
                           </button>
                         </>
                       )}
-                    </>
+                    </CardAction>
                   )}
                 </article>
               ))
