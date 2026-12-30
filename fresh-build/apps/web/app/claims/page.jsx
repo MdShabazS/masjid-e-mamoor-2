@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { createManagementApi } from '../../../../packages/api-client/index.js';
 import { getBrowserClient } from '../../lib/supabase.js';
+import { indiaToday } from '../../lib/management.js';
 import { userMessage } from '../../../../packages/api-client/messages.js';
 import { ActionSheet } from '../../lib/ui.jsx';
 
@@ -30,6 +31,7 @@ export default function ClaimsPage() {
   const [busy, setBusy] = useState(false);
   const [operation, setOperation] = useState(null);
   const rejectionOperations = useRef(new Map());
+  const openingOperations = useRef(new Map());
 
   async function refresh(client, currentRole) {
     const api = createManagementApi(client);
@@ -101,6 +103,37 @@ export default function ClaimsPage() {
       setNotice('Reference submitted for Treasurer review. No money has been posted yet.');
     } catch (cause) {
       setNotice(userMessage(cause, 'Could not submit claim.'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function openMonth(event) {
+    event.preventDefault();
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const periodDate = `${form.get('month')}-01`;
+    const reason = String(form.get('reason') ?? '').trim();
+    const key = JSON.stringify({ periodDate, reason });
+    const operationId = openingOperations.current.get(key) ?? crypto.randomUUID();
+    openingOperations.current.set(key, operationId);
+    setBusy(true);
+    setNotice('');
+    try {
+      const count = await createManagementApi(getBrowserClient()).openMonthlyPeriod({
+        periodDate,
+        reason,
+        operationId,
+      });
+      openingOperations.current.delete(key);
+      formElement.reset();
+      setNotice(
+        count > 0
+          ? `Month opened for ${count} contributor${count === 1 ? '' : 's'}. Their payment references can be added now.`
+          : 'Nothing to open. Every active contributor who had joined by then already has this month.',
+      );
+    } catch (cause) {
+      setNotice(userMessage(cause, 'Could not open the month.'));
     } finally {
       setBusy(false);
     }
@@ -269,6 +302,35 @@ export default function ClaimsPage() {
               <h2>Access</h2>
               <p>Your role cannot submit claims.</p>
             </section>
+          )}
+          {role === 'treasurer' && (
+            <ActionSheet label="Open a month" title="Open a month for payments">
+              <form className="panel" onSubmit={openMonth}>
+                <p className="muted">
+                  Months open by themselves when the first Friday request goes out. Use this if that
+                  did not happen, or for someone who joined later. No message is sent.
+                </p>
+                <label className="field">
+                  Month
+                  <input
+                    name="month"
+                    type="month"
+                    required
+                    pattern="[0-9]{4}-[0-9]{2}"
+                    placeholder="YYYY-MM"
+                    max={indiaToday().slice(0, 7)}
+                    defaultValue={indiaToday().slice(0, 7)}
+                  />
+                </label>
+                <label className="field">
+                  Reason
+                  <input name="reason" required minLength={3} maxLength={240} />
+                </label>
+                <button className="primary" disabled={busy}>
+                  Open month
+                </button>
+              </form>
+            </ActionSheet>
           )}
           <section className="panel">
             <h2>Pending Treasurer review</h2>

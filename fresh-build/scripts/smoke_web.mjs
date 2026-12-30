@@ -26,7 +26,8 @@ const port = await new Promise((resolvePort, reject) => {
 });
 const env = { ...process.env };
 for (const key of Object.keys(env))
-  if (/^(SUPABASE_|NEXT_PUBLIC_SUPABASE_|META_|QUEUE_CRON_SECRET)/.test(key)) delete env[key];
+  if (/^(SUPABASE_|NEXT_PUBLIC_SUPABASE_|META_|QUEUE_CRON_SECRET|CRON_SECRET)/.test(key))
+    delete env[key];
 const canaries = (process.env.BUNDLE_SECRET_CANARIES ?? '').split(',').filter(Boolean);
 const server = spawn(
   process.execPath,
@@ -61,6 +62,12 @@ try {
     const response = await fetch(base + path);
     if (response.status !== 200 || !response.headers.get('content-type')?.includes('text/html'))
       throw new Error(`Unexpected public page: ${path} ${response.status}`);
+    if (
+      !response.headers.get('content-security-policy')?.includes("frame-ancestors 'none'") ||
+      response.headers.get('x-frame-options') !== 'DENY' ||
+      response.headers.get('x-content-type-options') !== 'nosniff'
+    )
+      throw new Error(`Security headers missing: ${path}`);
     const html = await response.text();
     if (canaries.some((canary) => html.includes(canary)))
       throw new Error(`Server-only canary reached public HTML: ${path}`);
@@ -90,6 +97,9 @@ try {
     if (response.status !== 503 || (await response.json()).error.code !== 'SERVICE_UNAVAILABLE')
       throw new Error(`Unconfigured private report route: ${path} ${response.status}`);
   }
+  const scheduledTick = await fetch(base + '/api/jobs/tick');
+  if (scheduledTick.status !== 503)
+    throw new Error(`Unconfigured scheduled job route: ${scheduledTick.status}`);
   const capabilities = await fetch(base + '/api/management/report-capabilities');
   if (
     capabilities.status !== 200 ||

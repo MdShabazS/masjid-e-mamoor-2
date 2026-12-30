@@ -50,3 +50,11 @@ New advisories had appeared since 30 October. The same 17 findings (3 high, 12 m
 The release owner accepted it on 18 November 2026. `scripts/check_dependency_audit.py` lists the exact 21 high entries and their paths in `KNOWN_HIGH_VIA`; any other high advisory or path still fails CI. Remove the list when picomatch publishes a fix, then update the lockfile.
 
 Update the same day: GitHub withdrew GHSA-fc5q-39xc-vjpf at 15:38 UTC on 18 November 2026, and `npm audit` stopped reporting it. The accepted list is now empty, so any high finding fails CI again.
+
+## 30 December 2026: all advisories cleared
+
+`npm audit` had grown to 9 findings (1 critical, 3 high, 5 moderate), all in build tools except a moderate `semver` entry that also reaches the web workspace. `cross-spawn`, `node-forge`, `semver`, `terser` and `ws` moved to fixed patch or minor versions inside their existing ranges. Expo and React Native versions did not change.
+
+`glob` 14.0.9 and `minimatch` 11.0.31 are pinned with `overrides` in the root `package.json`, because Expo asks for older major versions that have no fix. npm does not apply new overrides to entries already in a lockfile, which is probably why the 2 November trial did not resolve; the old entries had to be removed from `package-lock.json` first. `npm ls` still labels both as "invalid" against Expo's own range. That is expected, and `npm ci` accepts the lockfile. If an install ever brings the old copies back, the CI audit check fails.
+
+**Evidence:** clean `npm ci`, every Expo and ESLint package that uses the two loads the pinned version, 200 tests, lint, web build, Android JavaScript export, `expo config` and `@expo/fingerprint`. **Not repeated:** a native Android build. Remove the overrides when Expo accepts fixed versions.

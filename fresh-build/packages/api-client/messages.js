@@ -109,6 +109,10 @@ const MESSAGES = {
   advance_not_found: 'That advance was not found. Refresh the page.',
   invalid_content: 'Check the title and the text.',
   donor_not_active: 'This contributor is not active or has asked not to be contacted.',
+  monthly_period_not_open:
+    'This month is not open for this contributor yet. Ask the Treasurer to open it.',
+  invalid_monthly_opening: 'Choose this month or one of the last 12, and enter a reason.',
+  verified_qr_required: 'Ask the President to add the masjid payment QR first.',
   already_paid_for_period:
     'This contributor has already paid for this month. No reminder is needed.',
   invalid_whatsapp_send: 'Could not prepare the WhatsApp message. Refresh and try again.',
@@ -141,6 +145,11 @@ export function userMessage(cause, fallback = 'That action could not be complete
     return MESSAGES.FORBIDDEN;
   if (MESSAGES[text]) return MESSAGES[text];
   if (/^invalid_[a-z_]+$/.test(text)) return 'Check the details and try again.';
+  // Raw database text must never reach a screen.
+  if (cause?.code === '23505' || /duplicate key value/i.test(text))
+    return 'This is already recorded. Check the list before trying again.';
+  if (/^(22|23|42|XX|PGRST)/.test(cause?.code ?? '') || /violates .*constraint/i.test(text))
+    return fallback;
   // Bare machine codes and parser errors are not useful to the person reading them.
   if (!text || /^[A-Za-z0-9_]+$/.test(text) || /JSON/.test(text)) return fallback;
   return text;

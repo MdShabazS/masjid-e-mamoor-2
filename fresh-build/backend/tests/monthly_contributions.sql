@@ -451,4 +451,76 @@ do $$ begin
     raise exception 'STOP did not suppress reminder'; end if;
 end $$;
 
+-- Treasurer opens a month the first-Friday job never opened (30 December 2026).
+select public.enroll_versioned_monthly_donor('Late joiner','+919000000077',50000,
+  'a1000000-0000-0000-0000-000000000005','a1000000-0000-0000-0000-000000000001',
+  'in-person',now(),'fixture-v1','late joiner consent') as late_id \gset
+select set_config('test.late', :'late_id',true);
+select set_config('test.month',
+  date_trunc('month',now() at time zone 'Asia/Kolkata')::date::text,true);
+set local role authenticated;
+do $$ declare v_month date:=current_setting('test.month')::date; begin
+  begin
+    perform public.submit_monthly_claim(current_setting('test.late')::uuid,v_month,'LATE-REF-1');
+    raise exception 'claim accepted for a month that is not open';
+  exception when invalid_parameter_value then
+    if sqlerrm<>'monthly_period_not_open' then raise; end if; end;
+  begin
+    perform public.open_monthly_period((v_month+interval '1 month')::date,'Job did not run',
+      'a3000000-0000-4000-8000-000000000071');
+    raise exception 'future month opened';
+  exception when invalid_parameter_value then null; end;
+  begin
+    perform public.open_monthly_period(v_month,'  ','a3000000-0000-4000-8000-000000000071');
+    raise exception 'month opened without a reason';
+  exception when invalid_parameter_value then null; end;
+  if public.open_monthly_period((v_month-interval '1 month')::date,'Before they joined',
+      'a3000000-0000-4000-8000-000000000072')<>0 then
+    raise exception 'month opened from before the contributor joined'; end if;
+end $$;
+select set_config('request.jwt.claims',
+  '{"sub":"a1000000-0000-0000-0000-000000000004","session_id":"a1000000-0000-0000-0000-000000000004","role":"authenticated"}',true);
+do $$ begin
+  perform public.open_monthly_period(current_setting('test.month')::date,'Job did not run',
+    'a3000000-0000-4000-8000-000000000073');
+  raise exception 'President opened a month';
+exception when insufficient_privilege then null; end $$;
+select set_config('request.jwt.claims',
+  '{"sub":"a1000000-0000-0000-0000-000000000002","session_id":"a1000000-0000-0000-0000-000000000002","role":"authenticated"}',true);
+do $$ declare v_month date:=current_setting('test.month')::date; v_count integer; begin
+  v_count:=public.open_monthly_period(v_month,'Job did not run','a3000000-0000-4000-8000-000000000074');
+  if v_count<1 or public.open_monthly_period(v_month,'Job did not run',
+      'a3000000-0000-4000-8000-000000000074')<>v_count
+    or public.open_monthly_period(v_month,'Second try','a3000000-0000-4000-8000-000000000075')<>0 then
+    raise exception 'opening a month is not repeatable'; end if;
+  begin
+    perform public.open_monthly_period(v_month,'Different reason','a3000000-0000-4000-8000-000000000074');
+    raise exception 'operation conflict accepted';
+  exception when unique_violation then null; end;
+  perform public.submit_monthly_claim(current_setting('test.late')::uuid,v_month,'LATE-REF-1');
+end $$;
+reset role;
+do $$ declare v_month date:=current_setting('test.month')::date; begin
+  if (select count(*) from app_private.monthly_period_openings)<>1
+    or (select opened_count from app_private.monthly_period_openings)<>
+      (select count(*) from public.monthly_requests where opening_operation_id is not null)
+    or exists(select 1 from public.monthly_requests r join public.monthly_donors d on d.id=r.donor_id
+      where r.opening_operation_id is not null and (not d.active or d.opted_out_at is not null))
+    or exists(select 1 from public.monthly_message_outbox
+      where donor_id=current_setting('test.late')::uuid) then
+    raise exception 'opening audit, eligibility or silence is wrong'; end if;
+  begin
+    delete from app_private.monthly_period_openings;
+    raise exception 'opening audit was mutable';
+  exception when insufficient_privilege then null; end;
+  -- The ordinary first-Friday job still queues its one message on the same request.
+  perform public.dispatch_first_friday_monthly_requests(
+    ((v_month+((5-extract(isodow from v_month)::int+7)%7))+time '10:00') at time zone 'Asia/Kolkata');
+  if (select count(*) from public.monthly_requests
+      where donor_id=current_setting('test.late')::uuid and period_date=v_month)<>1
+    or (select count(*) from public.monthly_message_outbox
+      where donor_id=current_setting('test.late')::uuid and purpose='request')<>1 then
+    raise exception 'scheduled job conflicts with an opened month'; end if;
+end $$;
+
 rollback;
