@@ -1,6 +1,6 @@
 # Fresh backend
 
-This folder holds the Supabase project (`supabase/config.toml`) and its 41
+This folder holds the Supabase project (`supabase/config.toml`) and its 42
 ordered migrations in `supabase/migrations/`, applied in file-name order. They
 are the only schema source. The old root `supabase/` tree is in Git history only
 and must never be applied.

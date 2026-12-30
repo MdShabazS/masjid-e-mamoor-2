@@ -89,6 +89,16 @@ export function createManagementApi(authenticatedClient) {
         p_period_date: periodDate,
         p_transaction_id: transactionId,
       }),
+    openMonthlyPeriod: ({ periodDate, reason, operationId }) => {
+      const trimmedReason = reason?.trim() ?? '';
+      if (trimmedReason.length < 3 || trimmedReason.length > 240)
+        throw new Error('invalid_monthly_opening');
+      return call(authenticatedClient, 'open_monthly_period', {
+        p_period: periodDate,
+        p_reason: trimmedReason,
+        p_operation_id: requireOperationId(operationId),
+      });
+    },
     verifyMonthlyClaim: ({ claimId, accountId, actualAmountINR, operationId }) => {
       return call(authenticatedClient, 'verify_monthly_claim', {
         p_claim_id: claimId,

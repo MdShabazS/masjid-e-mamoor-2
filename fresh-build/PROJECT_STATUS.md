@@ -1,6 +1,6 @@
 # Masjid E Mamoor 2 — project status
 
-**Updated:** 15 November 2026 (India time). This is the short, current list of what is done and what is left. `tasks.md` is the older dated evidence log, up to 29 October.
+**Updated:** 30 December 2026 (India time). This is the short, current list of what is done and what is left. The ordered go-live steps are in `docs/LAUNCH_PLAN_2026-12-30.md`. `tasks.md` is the older dated evidence log, up to 29 October.
 
 **Overall:** not ready for release. Real-money launch is NO-GO.
 
@@ -10,8 +10,8 @@
 
 ### Foundation
 
-- [x] Clean npm workspace, CI on GitHub, lint, formatting, typecheck, 193 automated tests and 21 rollback-only database test files
-- [x] 41 database migrations. Staging holds all 41 and only the System Admin; production is paused, holds no real data, and its migration history needs repair before use
+- [x] Clean npm workspace, CI on GitHub, lint, formatting, typecheck, 200 automated tests and 21 rollback-only database test files
+- [x] 42 database migrations. Staging holds 41 (not `20261230120000_open_monthly_period.sql`) and only the System Admin; production is paused, holds no real data, and its migration history needs repair before use
 - [x] Protected Vercel previews; nothing is live
 - [x] 8-role permission system, wrong-role denial matrix, username login, temporary password flow
 
@@ -96,6 +96,20 @@ Checked on the Pixel 8 emulator against a local database with a fake Treasurer u
 - [x] 19 November: Emerald and gold theme chosen by the owner. Home now starts with what needs you (donations to verify, expenses and advances to decide or pay, today's meeting, invitations, tasks, new notifications), a money summary for finance roles, and a clear list of sections instead of tiles. App icon recoloured
 - [x] 28 November: web app rebuilt as a phone app. A bottom tab bar (Home, Money, Work, Me), a title and back arrow in the top bar, new fonts, lists first with forms in slide-up sheets, coloured status labels, filter chips on Advances, and one clear button per card (Decide, Pay now, Verify, Manage, Mark as done). Sign out moved to Me. Checked at phone size as Treasurer, President and Member against the local database, and every screen fits a 320 px phone
 
+### Go-live check, 30 December 2026
+
+- [x] Monthly payments no longer depend on the first-Friday job: the Treasurer can open a month with a recorded reason (Payment references → Open a month). It needs an active payment QR, sends no message, never opens a month from before the contributor joined, and leaves the first-Friday job unchanged. Checked in a phone-size browser against a local database
+- [x] The daily job no longer fails on days other than the first Friday, and one failing queue no longer blocks the others
+- [x] Raw database errors never reach a screen
+- [ ] Apply migration `20261230120000_open_monthly_period.sql` to staging before deploying this web version
+- [ ] Bring staging back: its address did not resolve on 30 December, so sign-in and announcements on the public site do not work
+- [x] Daily job schedule added (`apps/web/vercel.json`): every day at some minute between 10:30 and 11:29 India time, the precision Vercel's free plan gives. It starts with the first Production deployment
+- [ ] Before that deployment, set `CRON_SECRET` in Vercel (Production; 32 or more random letters and digits). After it, check the first run under Vercel → Cron Jobs
+- [ ] One-hour meeting reminders need a job that runs every few minutes (Vercel Pro or another scheduler); a daily run only catches meetings starting within the hour after it
+- [x] Dependency advisories cleared: `npm audit` reports none. Details and the one caveat: `docs/DEPENDENCY_RELEASE_DECISION_2026-10-26.md`
+- [x] Security headers on every page (`apps/web/next.config.mjs`): other sites cannot embed the app, load scripts into it or receive its data. Checked in a browser against a local database
+- [ ] Repeat a native Android build on these package versions; only the JavaScript bundle and Expo's config tools were run
+
 ## Pending — before the phone ground test
 
 - [x] 17 November: the staging web app is public at `https://masjid-e-mamoor-2.vercel.app` (Vercel free plan, staging database, test data only). Pages, install files and the sign-in API answer without a Vercel login; a wrong sign-in reaches staging. No signed-in journey there yet
@@ -122,7 +136,7 @@ Checked on the Pixel 8 emulator against a local database with a fake Treasurer u
 | Receipt PDF and send action                                    | No       | No         | Partial       | Masjid receipt layout                     |
 | Meeting memo and private media                                 | No       | No         | No            | —                                         |
 | Push notifications                                             | No       | n/a        | No            | —                                         |
-| Scheduler for reminders and report worker                      | n/a      | Route only | Yes           | Hosting decision                          |
+| Frequent scheduler for meeting reminders and the report worker | n/a      | Daily only | Yes           | Hosting decision                          |
 
 ## Pending — Android screens that exist on web only
 
@@ -143,7 +157,7 @@ Checked on the Pixel 8 emulator against a local database with a fake Treasurer u
 - [ ] Official bank/UPI details and QR from the Treasurer; request is drafted but not sent
 - [ ] Opening balances and official contact details, checked by two people
 - [ ] Masjid coordinate
-- [ ] Release owner's sign-off on the 2 remaining moderate build-tool advisories (`glob`, `minimatch`), or a compatible fix
+- [x] 30 December: the 2 remaining build-tool advisories (`glob`, `minimatch`) are fixed with pinned versions
 
 ## Pending — hosted proof before launch
 

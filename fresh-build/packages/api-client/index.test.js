@@ -242,3 +242,25 @@ test('staff opt-out sends a source and stable operation without a payment', asyn
     /operation_id_required/,
   );
 });
+
+test('opening a month sends a trimmed reason and refuses an empty one', async () => {
+  const calls = [];
+  const api = createManagementApi({
+    rpc: async (name, args) => {
+      calls.push({ name, args });
+      return { data: 3, error: null };
+    },
+  });
+  const operationId = 'a3000000-0000-4000-8000-000000000001';
+  assert.throws(
+    () => api.openMonthlyPeriod({ periodDate: '2026-12-01', reason: ' ', operationId }),
+    /invalid_monthly_opening/,
+  );
+  await api.openMonthlyPeriod({ periodDate: '2026-12-01', reason: ' Job missed ', operationId });
+  assert.deepEqual(calls, [
+    {
+      name: 'open_monthly_period',
+      args: { p_period: '2026-12-01', p_reason: 'Job missed', p_operation_id: operationId },
+    },
+  ]);
+});
